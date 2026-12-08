@@ -1,0 +1,20 @@
+# Minimal PCL package description for the slim container (see ../Dockerfile).
+# Regular installations use the PCLConfig.cmake shipped with libpcl-dev.
+set(_libdir /usr/lib/x86_64-linux-gnu)
+set(PCL_INCLUDE_DIRS /usr/include/pcl-1.10 /usr/include/eigen3 /usr/include/vtk-7.1)
+set(PCL_LIBRARY_DIRS ${_libdir})
+set(PCL_DEFINITIONS "")
+set(PCL_LIBRARIES)
+foreach(_name common octree kdtree search sample_consensus filters features registration io_ply io)
+  if(EXISTS ${_libdir}/libpcl_${_name}.so.1.10)
+    list(APPEND PCL_LIBRARIES ${_libdir}/libpcl_${_name}.so.1.10)
+  endif()
+endforeach()
+list(APPEND PCL_LIBRARIES ${_libdir}/libboost_system.so ${_libdir}/libboost_filesystem.so)
+# find_package(PCL) without COMPONENTS also means visualisation.
+if(NOT PCL_FIND_COMPONENTS)
+  list(APPEND PCL_LIBRARIES ${_libdir}/libpcl_visualization.so.1.10)
+  file(GLOB _vtk ${_libdir}/libvtk*-7.1.so.7.1p)
+  list(APPEND PCL_LIBRARIES ${_vtk})
+endif()
+set(PCL_FOUND TRUE)

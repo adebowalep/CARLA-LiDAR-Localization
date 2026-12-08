@@ -1,0 +1,52 @@
+# Portable checks only. The cloud_loc simulator client is NOT built or run here:
+# it needs LibCarla from the course workspace and a GPU-backed CARLA server.
+# cloud_loc_harness compiles src/main.cpp against the imitation API instead.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    container: ubuntu:20.04  # same distribution and PCL (1.10) as the course workspace
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends g++ cmake make git ca-certificates \
+            libpcl-dev libgtest-dev ccache clang-format-10 cppcheck xvfb xauth
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-focal-${{ github.sha }}
+          restore-keys: ccache-focal-
+      - name: Format check
+        run: scripts/check-format.sh
+      - name: Static analysis
+        run: |
+          cppcheck --std=c++14 --enable=warning,performance,portability --error-exitcode=1 \
+            --inline-suppr --suppress=missingIncludeSystem -I include src/localization \
+            src/preprocessing tools
+      - name: Configure
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLOC_REPLAY_HARNESS=ON \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+        run: cmake --build build -- -j2
+      - name: Unit and synthetic registration tests
+        run: cd build && ctest --output-on-failure
+      - name: Replay harness smoke run (not CARLA)
+        env:
+          LOC_STUB_WORLD: ${{ github.workspace }}/maps/map.pcd
+        run: |
+          xvfb-run -a -s "-screen 0 1280x720x24" build/cloud_loc_harness \
+            --config config/default.cfg --exit-on-result --log build/harness.csv \
+            | tee build/harness.log
+          grep -q '^PASSED' build/harness.log
