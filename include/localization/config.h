@@ -11,6 +11,7 @@ struct AppConfig {
   LocalizerConfig localizer;
   int scan_min_points = 5000;  // raw points accumulated per scan
   std::string map_path = "maps/map.pcd";
+  SensorFrame sensor;
 };
 
 // Applies one setting. Throws std::invalid_argument for unknown keys or bad values.

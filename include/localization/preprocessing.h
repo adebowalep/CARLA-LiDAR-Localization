@@ -19,6 +19,16 @@ struct PreprocessConfig {
   double outlier_stddev = 1.0;
 };
 
+// How the LiDAR's axes relate to the vehicle's: flips are applied first, then a
+// rotation about z.
+struct SensorFrame {
+  double yaw_deg = 0.0;
+  bool flip_y = false;
+  bool flip_z = false;
+};
+
+Cloud toVehicleAxes(const Cloud& scan, const SensorFrame& frame);
+
 // Drops non-finite and out-of-range points, then applies the enabled filters.
 // Never returns null.
 Cloud::Ptr preprocessScan(const Cloud& scan, const PreprocessConfig& config);

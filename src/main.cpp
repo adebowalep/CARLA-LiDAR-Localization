@@ -34,6 +34,7 @@
 #include "localization/evaluation.h"
 #include "localization/localizer.h"
 #include "localization/scan_buffer.h"
+#include "localization/transforms.h"
 
 namespace cc = carla::client;
 namespace cg = carla::geom;
@@ -56,6 +57,7 @@ struct Options {
   std::string screenshot_path;  // saved when the run passes or fails
   std::string label;            // extra on-screen text
   bool exit_on_result = false;
+  bool diagnose = false;  // test sensor orientations on the first scan, then exit
 };
 
 Options parseOptions(int argc, char** argv) {
@@ -65,6 +67,10 @@ Options parseOptions(int argc, char** argv) {
     const std::string flag = argv[i];
     if (flag == "--exit-on-result") {
       options.exit_on_result = true;
+      continue;
+    }
+    if (flag == "--diagnose") {
+      options.diagnose = true;
       continue;
     }
     if (i + 1 >= argc) throw std::invalid_argument("missing value for " + flag);
@@ -86,6 +92,28 @@ Options parseOptions(int argc, char** argv) {
     }
   }
   return options;
+}
+
+// Registers one stationary scan, taken at the start pose, under every right-angle
+// yaw and axis flip. The correct sensor orientation has by far the most inliers.
+void diagnoseSensorFrame(const PointCloudT& raw, const loc::AppConfig& config,
+                         const PointCloudT::Ptr& map) {
+  loc::ScanMatcher matcher(config.localizer.registration, map);
+  std::cout << "yaw_deg flip_y flip_z inlier_ratio rmse x y yaw" << std::endl;
+  for (const double yaw : {0.0, 90.0, 180.0, 270.0}) {
+    for (const bool flip_y : {false, true}) {
+      for (const bool flip_z : {false, true}) {
+        const loc::SensorFrame frame{yaw, flip_y, flip_z};
+        const loc::RegistrationResult result = matcher.align(
+            loc::preprocessScan(loc::toVehicleAxes(raw, frame), config.localizer.preprocess),
+            Eigen::Matrix4d::Identity());
+        const loc::Pose6 pose = loc::toPose(result.transform);
+        std::cout << yaw << ' ' << flip_y << ' ' << flip_z << ' ' << result.inlier_ratio << ' '
+                  << result.inlier_rmse << ' ' << pose.x << ' ' << pose.y << ' ' << pose.yaw
+                  << std::endl;
+      }
+    }
+  }
 }
 
 void keyboardEventOccurred(const pcl::visualization::KeyboardEvent& event, void*) {
@@ -259,6 +287,11 @@ int run(const Options& options) {
       if (initialized) applyPendingControls(*vehicle, control);
       continue;
     }
+    if (options.diagnose) {
+      diagnoseSensorFrame(*scan.cloud, options.config, map_cloud);
+      break;
+    }
+    *scan.cloud = loc::toVehicleAxes(*scan.cloud, options.config.sensor);
     if (!initialized) {
       // Read only once sensor data is flowing: straight after spawning, the
       // client may not have received the actor's transform yet.

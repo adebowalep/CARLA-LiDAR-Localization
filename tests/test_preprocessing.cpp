@@ -56,6 +56,18 @@ TEST(Preprocessing, GroundRemovalIsOptIn) {
   EXPECT_EQ(loc::preprocessScan(scan, config)->size(), 1u);
 }
 
+TEST(Preprocessing, SensorAxesAreFlippedThenRotated) {
+  Cloud scan;
+  scan.push_back(PointType(1, 2, 3));
+  const Cloud same = loc::toVehicleAxes(scan, {});
+  EXPECT_FLOAT_EQ(same[0].x, 1);
+  EXPECT_FLOAT_EQ(same[0].y, 2);
+  const Cloud turned = loc::toVehicleAxes(scan, {90.0, true, true});
+  EXPECT_NEAR(turned[0].x, 2, 1e-5);
+  EXPECT_NEAR(turned[0].y, 1, 1e-5);
+  EXPECT_FLOAT_EQ(turned[0].z, -3);
+}
+
 TEST(Preprocessing, SpreadDetectsPlanarClouds) {
   std::mt19937 random(1);
   Cloud plane;

@@ -25,6 +25,20 @@ Cloud::Ptr voxelDownsample(const Cloud::ConstPtr& cloud, double leaf_size) {
   return output;
 }
 
+Cloud toVehicleAxes(const Cloud& scan, const SensorFrame& frame) {
+  const double yaw = frame.yaw_deg * M_PI / 180.0;
+  const float c = static_cast<float>(std::cos(yaw));
+  const float s = static_cast<float>(std::sin(yaw));
+  Cloud output;
+  output.reserve(scan.size());
+  for (const PointType& point : scan) {
+    const float y = frame.flip_y ? -point.y : point.y;
+    const float z = frame.flip_z ? -point.z : point.z;
+    output.push_back(PointType(c * point.x - s * y, s * point.x + c * y, z));
+  }
+  return output;
+}
+
 Cloud::Ptr preprocessScan(const Cloud& scan, const PreprocessConfig& config) {
   Cloud::Ptr valid(new Cloud);
   valid->reserve(scan.size());
