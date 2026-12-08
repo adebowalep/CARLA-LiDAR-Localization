@@ -1,0 +1,19 @@
+# build output
+build/
+build-*/
+cloud_loc
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+# CARLA client libraries are generated on the target machine
+libcarla-install/
+# run output
+localization_log.csv
+results/local/
+core
+*.o
+*.a
+.vscode/
+.DS_Store
+__pycache__/
