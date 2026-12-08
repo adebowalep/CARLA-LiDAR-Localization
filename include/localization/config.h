@@ -1,0 +1,22 @@
+// "key = value" configuration files.
+#pragma once
+
+#include <string>
+
+#include "localization/localizer.h"
+
+namespace loc {
+
+struct AppConfig {
+  LocalizerConfig localizer;
+  int scan_min_points = 5000;  // raw points accumulated per scan
+  std::string map_path = "maps/map.pcd";
+};
+
+// Applies one setting. Throws std::invalid_argument for unknown keys or bad values.
+void applySetting(const std::string& key, const std::string& value, AppConfig* config);
+
+// Applies every setting in the file; '#' starts a comment.
+void loadConfig(const std::string& path, AppConfig* config);
+
+}  // namespace loc
