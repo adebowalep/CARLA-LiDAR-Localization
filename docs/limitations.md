@@ -5,9 +5,10 @@
 * Every live drive used the same straight road without steering. NDT passed in
   each full-length drive; ICP was driven once and passed with more dropped scans
   (614 against 20); hybrid was not driven.
-* With default settings tracking is lost near 185.9 m, because the inlier-ratio
-  gate rejects accurate poses where the map thins out. A 0.4 gate avoided this in
-  one drive; it is not the default
+* With default settings tracking is lost near 185.9 m. Observed: the
+  inlier-ratio gate rejects updates and the pose then drifts on prediction.
+  Inferred: reduced map coverage there pushes accurate registrations below the
+  threshold. A 0.4 gate avoided rejection in one drive; it is not the default
   ([evidence](../results/carla/README.md#why-tracking-is-lost-near-185-m)).
 * Nothing beyond 190.7 m has been measured: the car came to rest there in each
   long run, and why was not inspected.

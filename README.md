@@ -16,12 +16,30 @@ it never corrects the estimate. The project covers the whole loop: threaded
 sensor input, filtering, motion prediction, registration, rejection of bad
 updates, logging and offline testing.
 
-![CARLA viewer after the graded drive: aligned scan in red over the blue map](results/carla/passing-run/viewer.png)
+[![Watch the CARLA drive: aligned scan in red, both vehicle boxes, distance and error](assets/carla_demo_thumbnail.jpg)](https://github.com/adebowalep/CARLA-LiDAR-Localization/releases/download/demo-2026-12-09/carla-ndt-drive.mp4)
+
+*[Watch the drive](https://github.com/adebowalep/CARLA-LiDAR-Localization/releases/download/demo-2026-12-09/carla-ndt-drive.mp4) (MP4, 70 s, 21 MB). A separate run from the table below:
+170.2 m, maximum error 0.590 m, code `05f15a1`
+([its log](results/carla/demo-run/log.csv)).*
 
 ## Measured results
 
+**What has been validated**
+
+| Evidence | Covers |
+|---|---|
+| Live CARLA | Short drives on one straight road, without steering |
+| NDT | Several documented live drives |
+| ICP | One documented live drive |
+| Hybrid | Offline replay only |
+| Synthetic replay, imitation-CARLA harness | Offline checks, not live simulator validation |
+| CI | Portable build and tests; not live CARLA performance |
+
 **Live CARLA 0.9.9.4**, NDT, default settings, one straight road without
-steering, medium speed. One drive, stopped at the 170 m target:
+steering, medium speed. The graded drive, stopped at the 170 m target:
+
+![CARLA viewer after the graded drive: aligned scan in red over the blue map](results/carla/passing-run/viewer.png)
+
 
 | Distance | Mean / max pose error | Scans processed | Accepted | Mean / p95 update latency |
 |---|---|---|---|---|
@@ -33,9 +51,11 @@ passed the quality gates, not that it was proven accurate
 [logs and plots](results/carla/README.md), Tesla T4 lab VM).
 
 **Known failure.** Driven farther, the default settings lose tracking at about
-185.9 m (seen in two drives). The map thins out there and the inlier-ratio gate
-starts rejecting poses that are still accurate. With the gate lowered to 0.4 one
-drive stayed within 0.51 m to 190.7 m
+185.9 m (seen in two drives): the inlier-ratio gate rejects updates and the pose
+drifts on prediction alone. The experiments indicate that reduced map coverage
+causes otherwise accurate registrations to fall below that threshold. With the
+gate at 0.4, one drive stayed within 0.51 m to 190.7 m. This is a supported
+explanation from a few drives, not an established result
 ([evidence](results/carla/README.md#why-tracking-is-lost-near-185-m)).
 
 **Offline replay** compares the methods on synthetic scans sampled from the map,
@@ -43,7 +63,7 @@ on a laptop CPU in Docker. It is not CARLA.
 
 | Method | Mean / max error (m) | Mean latency (ms) | Driven live in CARLA |
 |---|---|---|---|
-| **NDT** (default) | 0.047 / 0.209 | 118 | yes, repeatedly |
+| **NDT** (default) | 0.047 / 0.209 | 118 | yes, several drives |
 | ICP | 0.126 / 0.249 | 349 | one drive, passed (max 0.423 m) |
 | Hybrid (NDT then ICP) | 0.129 / 0.247 | 488 | no |
 
@@ -129,7 +149,7 @@ Settings are in [`config/default.cfg`](config/default.cfg); override one with
 | Own acceptance gates | PCL reports convergence even at the iteration limit |
 | Process only the newest scan | A backlog would register stale data; drops are counted instead |
 | No LiDAR mount offset | The supplied map was built without it; applying it would bias the pose |
-| Keep the 0.6 inlier gate | Lowering it fixed the end-of-map loss in one drive, but is untested elsewhere |
+| Keep the 0.6 inlier gate | Lowering it avoided the loss near the map's end in one drive, but is untested elsewhere |
 
 ## Testing and reproducibility
 

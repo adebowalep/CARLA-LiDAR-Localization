@@ -81,7 +81,8 @@ Conditions and full tables: [evaluation.md](evaluation.md).
 ## F. Remaining limitations
 
 See [limitations.md](limitations.md). The main open item: with default settings
-tracking is lost near 185.9 m, where the map thins out
+tracking is lost near 185.9 m when the inlier-ratio gate rejects updates, which
+the experiments indicate is due to reduced map coverage
 ([analysis](../results/carla/README.md#why-tracking-is-lost-near-185-m)).
 
 ## G. Reproduction
