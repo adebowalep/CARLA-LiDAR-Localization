@@ -9,10 +9,12 @@ Extended from Udacity's scan-matching starter code (see [NOTICE.md](NOTICE.md)).
 | Item | Status |
 |---|---|
 | Library, tools, tests, replay harness build (Ubuntu 20.04, PCL 1.10) | verified in a container |
-| 54 unit, synthetic-registration, failure and integration tests | passed in that container |
+| 55 unit, synthetic-registration, failure and integration tests | passed in that container |
 | Offline replay benchmark | measured, see [evaluation](docs/evaluation.md) |
-| `cloud_loc` built against LibCarla | **not yet verified** |
-| 170 m drive at medium speed with pose error ≤ 1.2 m in CARLA | **not yet verified** |
+| `cloud_loc` built against LibCarla (course VM) | verified |
+| 170 m drive at medium speed with pose error ≤ 1.2 m in CARLA | **passed**: 170.3 m, max error 0.437 m |
+
+![CARLA drive passing, with the aligned scan in red over the map](assets/carla_passed_viewer.jpg)
 
 ## Features
 
@@ -121,6 +123,7 @@ them with `--set key=value`.
 | Key | Default | Meaning |
 |---|---|---|
 | `method` | `ndt` | `icp`, `ndt` or `hybrid` |
+| `sensor.yaw_deg`, `sensor.flip_z` | 90, true | CARLA LiDAR axes to vehicle axes |
 | `scan.min_points` | 5000 | raw points collected per scan |
 | `filter.voxel_size` | 0.5 | scan voxel leaf (m) |
 | `filter.remove_ground` | false | drop ground points |
@@ -140,13 +143,29 @@ Reproducing the benchmark is described in [evaluation](docs/evaluation.md#reprod
 
 ## Results
 
+### CARLA 0.9.9.4, course VM (NDT, default settings)
+
+Medium speed (three Up taps), one drive that stopped itself at the result:
+
+| Distance | Mean error | Max error | Scans | Accepted | Mean / p95 latency |
+|---|---|---|---|---|---|
+| 170.3 m | 0.128 m | 0.437 m | 2058 | 100 % | 48.2 / 60.3 ms |
+
+![Terminal output of that drive](assets/carla_clean_run_terminal.jpg)
+
+An earlier drive also passed (the viewer image above, maximum error 0.55 m at
+177 m). Left running, it stayed within 1.2 m up to 185.9 m, then updates began to
+be rejected and the error reached 5.6 m; see [limitations](docs/limitations.md).
+
+### Offline replay
+
 **Offline replay on synthetic scans, not CARLA.** 8 m/s, 10 Hz scans, five noise
 seeds, laptop CPU inside Docker.
 
 | Method | Mean error (m) | Max error (m) | Mean latency (ms) | Replay drives within limits | Passes rubric in CARLA |
 |---|---|---|---|---|---|
 | ICP | 0.126 | 0.249 | 349 | 28 / 30 | Not measured |
-| **NDT** (default) | 0.047 | 0.209 | 118 | 28 / 30 | Not measured |
+| **NDT** (default) | 0.047 | 0.209 | 118 | 28 / 30 | Yes |
 | Hybrid | 0.129 | 0.247 | 488 | 28 / 30 | Not measured |
 
 ![Error over distance in replay](assets/plots/error_over_distance.png)
@@ -163,6 +182,8 @@ screenshot.*
 
 * **Scan hand-off.** The starter shared clouds between threads without a lock and
   could lose or split sweeps.
+* **Sensor axes.** Live CARLA points arrive a quarter turn from the map with z
+  inverted; every update was rejected until `cloud_loc --diagnose` found this.
 * **Frames.** The supplied map was built without the LiDAR mount offset, so
   applying that offset would bias every pose.
 * **Trusting registration.** PCL's convergence flag is true even at the iteration
@@ -175,8 +196,8 @@ screenshot.*
 ## Limitations and future work
 
 See [limitations](docs/limitations.md) and the
-[acceptance report](docs/acceptance_report.md). The next steps, in order: verify in CARLA;
-tune voxel size and ground removal on live scans; compensate motion within a
+[acceptance report](docs/acceptance_report.md). The next steps, in order: find out why updates
+failed past 186 m; tune voxel size and ground removal on live scans; compensate motion within a
 sweep; fuse odometry or IMU; add global relocalisation.
 
 ## Layout

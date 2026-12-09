@@ -2,16 +2,17 @@
 
 ## What was and was not measured
 
-**No CARLA measurement exists yet.** `cloud_loc` has not been built against
-LibCarla or driven in the simulator, so the project rubric (170 m at medium
-speed, pose error ≤ 1.2 m) is **unverified**.
+**CARLA 0.9.9.4 (course VM, NDT, default settings, medium speed):** 170.3 m,
+mean error 0.128 m, maximum 0.437 m, 2058 scans all accepted, 20 dropped,
+latency mean 48.2 ms and p95 60.3 ms. The rubric passed. This is a single drive
+that stopped at the result ([terminal](../assets/carla_clean_run_terminal.jpg)).
 
-Everything below is offline:
+Everything else below is offline:
 
 * **Synthetic replay.** A scripted, gently weaving 180 m path. Scans are sampled
   from one random half of `map.pcd` and registered against the other half
   (`tools/replay_lidar.h`). No motion distortion, moving objects or unmapped
-  surfaces, so live errors are expected to be larger.
+  surfaces. Live errors were larger than in replay.
 * **One recorded CARLA scan** from the course's alignment exercise.
 * **Machine:** Intel Core i5-1038NG7 (2.0 GHz), Ubuntu 20.04 / PCL 1.10 in a
   Docker x86-64 container limited to 2.5 GB RAM, Release build. Latency is wall
@@ -31,7 +32,7 @@ accurate. A drive stops early once error exceeds 20 m.
 | Method | Mean error (m) | Max error (m) | Mean latency (ms) | p95 latency, range over seeds (ms) | Accepted | Max distance verified in replay (m) | All replay drives within limits | Passes rubric in CARLA |
 |---|---|---|---|---|---|---|---|---|
 | ICP | 0.126 | 0.249 | 349 | 598–734 | 100 % of 1190 | 179.7 | 28 / 30 | Not measured |
-| NDT | 0.047 | 0.209 | 118 | 135–174 | 100 % of 1190 | 179.7 | 28 / 30 | Not measured |
+| NDT | 0.047 | 0.209 | 118 | 135–174 | 100 % of 1190 | 179.7 | 28 / 30 | Yes |
 | Hybrid | 0.129 | 0.247 | 488 | 674–836 | 100 % of 1190 | 179.7 | 28 / 30 | Not measured |
 
 The replay path ends at 180 m, so the verified distance is capped by the test.
