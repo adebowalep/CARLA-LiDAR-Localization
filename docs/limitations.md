@@ -16,8 +16,6 @@
 * All drive benchmarks use synthetic scans sampled from the map. They omit motion
   distortion, moving objects, unmapped surfaces, real sensor noise and CARLA's
   timing.
-* The raw log of the passing drive is on the course VM; the repository holds
-  screenshots of the viewer and terminal.
 * The standard `find_package(PCL)` path with a full `libpcl-dev` install was not
   exercised here; the local container uses a trimmed PCL description.
 

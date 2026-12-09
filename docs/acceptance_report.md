@@ -69,7 +69,7 @@ Conditions and full tables: [evaluation.md](evaluation.md).
   harness advances in lock step, so it does not test latency.
 * CARLA 0.9.9.4, NDT: 170.3 m, mean error 0.128 m, maximum 0.437 m, 2058 scans
   all accepted, 20 dropped, latency mean 48.2 ms, p95 60.3 ms.
-  [Viewer](../assets/carla_passed_viewer.jpg) (an earlier passing drive) and
+  [Viewer](../results/carla/passing-run/viewer.png) and
   [terminal](../assets/carla_clean_run_terminal.jpg).
 
 ## F. Remaining limitations

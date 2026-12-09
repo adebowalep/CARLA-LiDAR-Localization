@@ -5,7 +5,7 @@
 **CARLA 0.9.9.4 (course VM, NDT, default settings, medium speed):** 170.3 m,
 mean error 0.128 m, maximum 0.437 m, 2058 scans all accepted, 20 dropped,
 latency mean 48.2 ms and p95 60.3 ms. The rubric passed. This is a single drive
-that stopped at the result ([terminal](../assets/carla_clean_run_terminal.jpg)).
+that stopped at the result ([log, screenshot and plots](../results/carla/README.md)).
 
 Everything else below is offline:
 

@@ -14,7 +14,7 @@ Extended from Udacity's scan-matching starter code (see [NOTICE.md](NOTICE.md)).
 | `cloud_loc` built against LibCarla (course VM) | verified |
 | 170 m drive at medium speed with pose error ≤ 1.2 m in CARLA | **passed**: 170.3 m, max error 0.437 m |
 
-![CARLA drive passing, with the aligned scan in red over the map](assets/carla_passed_viewer.jpg)
+![CARLA drive passing, with the aligned scan in red over the map](results/carla/passing-run/viewer.png)
 
 ## Features
 
@@ -153,8 +153,9 @@ Medium speed (three Up taps), one drive that stopped itself at the result:
 
 ![Terminal output of that drive](assets/carla_clean_run_terminal.jpg)
 
-An earlier drive also passed (the viewer image above, maximum error 0.55 m at
-177 m). Left running, it stayed within 1.2 m up to 185.9 m, then updates began to
+Per-scan logs and plots: [results/carla](results/carla/README.md).
+
+An earlier drive also passed (maximum error 0.55 m at 170 m). Left running, it stayed within 1.2 m up to 185.9 m, then updates began to
 be rejected and the error reached 5.6 m; see [limitations](docs/limitations.md).
 
 ### Offline replay
