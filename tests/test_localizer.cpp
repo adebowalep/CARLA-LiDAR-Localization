@@ -24,6 +24,39 @@ TEST(Localizer, RequiresInitialization) {
   EXPECT_THROW(localizer.initialize(bad, 0.0), std::invalid_argument);
 }
 
+TEST(Localizer, RejectsNonFiniteTimestampsWithoutPoisoningPrediction) {
+  const Cloud::Ptr map = loc::test::makeScene();
+  loc::Localizer localizer(loc::LocalizerConfig(), map);
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  EXPECT_THROW(localizer.initialize(planar(0, 0, 0), nan), std::invalid_argument);
+  localizer.initialize(planar(0, 0, 0), 0.0);
+
+  loc::Estimate e = localizer.update(*observe(*map, planar(0.2, 0, 0)), nan);
+  EXPECT_EQ(e.status, Status::kPredicted);
+  EXPECT_EQ(e.reason, "invalid timestamp");
+  EXPECT_TRUE(e.pose.allFinite());
+
+  e = localizer.update(*observe(*map, planar(0.2, 0, 0)), 0.1);
+  EXPECT_EQ(e.status, Status::kCorrected) << e.reason;
+  EXPECT_TRUE(e.pose.allFinite());
+}
+
+TEST(Localizer, RejectsOutOfRangeSettings) {
+  const Cloud::Ptr map = loc::test::makeScene();
+  const auto expectRejected = [&](void (*change)(loc::LocalizerConfig*)) {
+    loc::LocalizerConfig config;
+    change(&config);
+    EXPECT_THROW(loc::Localizer(config, map), std::invalid_argument);
+  };
+  // A negative limit made the predictor extrapolate backwards.
+  expectRejected([](loc::LocalizerConfig* c) { c->max_extrapolation = -0.5; });
+  expectRejected([](loc::LocalizerConfig* c) { c->preprocess.voxel_size = -1; });
+  expectRejected(
+      [](loc::LocalizerConfig* c) { c->preprocess.max_range = 1, c->preprocess.min_range = 2; });
+  expectRejected([](loc::LocalizerConfig* c) { c->gates.min_inlier_ratio = 1.5; });
+  expectRejected([](loc::LocalizerConfig* c) { c->gates.max_translation_correction = 0; });
+}
+
 TEST(Localizer, TracksAMovingSensor) {
   const Cloud::Ptr map = loc::test::makeScene();
   loc::Localizer localizer(loc::LocalizerConfig(), map);

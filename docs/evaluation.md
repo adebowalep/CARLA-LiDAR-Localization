@@ -6,6 +6,22 @@
 mean error 0.128 m, maximum 0.437 m, 2058 scans all accepted, 20 dropped,
 latency mean 48.2 ms and p95 60.3 ms. The rubric passed. This is a single drive
 that stopped at the result ([log, screenshot and plots](../results/carla/README.md)).
+Further live drives, including the loss of tracking near 185 m and an ICP drive,
+are in [results/carla](../results/carla/README.md).
+
+## Definitions
+
+| Term | Meaning |
+|---|---|
+| Error | Horizontal (x, y) distance between estimated and true position; height and orientation are not scored |
+| Distance | Straight-line distance of the true position from the start, not path length |
+| Accepted | Processed scans whose update passed the quality gates. Dropped scans are not in the denominator. Accepted does not prove accurate |
+| Dropped | Completed scans overwritten before the main loop took them |
+| Latency | One `Localizer::update` call: filtering, registration, gates and any recovery. Not sensor or display delay |
+| Within limits | Reached 170 m with error never above 1.2 m |
+
+In the client, truth is sampled when a scan is taken from the buffer, not at the
+scan's own timestamp.
 
 Everything else below is offline:
 
@@ -20,18 +36,18 @@ Everything else below is offline:
   treat the milliseconds as predictions for the course VM.
 * **Settings:** `config/default.cfg` unless a row says otherwise.
 
-"Within limits" means the replay drive reached at least 170 m from the start with
-planar error never above 1.2 m. "Accepted" is the fraction of scans whose
-registration passed the quality gates; it does not by itself mean the pose was
-accurate. A drive stops early once error exceeds 20 m.
+A replay drive stops early once error exceeds 20 m.
 
 ## Summary
 
 8 m/s, one scan per 0.1 s, five noise seeds (5 drives and 1190 scans per method).
+The error and latency columns cover those 5 drives. The "28 / 30" column covers
+every drive of that method in the benchmark (speed, scan gap, voxel size,
+ablation and seed experiments), so it has a different denominator.
 
 | Method | Mean error (m) | Max error (m) | Mean latency (ms) | p95 latency, range over seeds (ms) | Accepted | Max distance verified in replay (m) | All replay drives within limits | Passes rubric in CARLA |
 |---|---|---|---|---|---|---|---|---|
-| ICP | 0.126 | 0.249 | 349 | 598–734 | 100 % of 1190 | 179.7 | 28 / 30 | Yes (one drive, no minimum range) |
+| ICP | 0.126 | 0.249 | 349 | 598–734 | 100 % of 1190 | 179.7 | 28 / 30 | Yes (one drive) |
 | NDT | 0.047 | 0.209 | 118 | 135–174 | 100 % of 1190 | 179.7 | 28 / 30 | Yes |
 | Hybrid | 0.129 | 0.247 | 488 | 674–836 | 100 % of 1190 | 179.7 | 28 / 30 | Not measured |
 

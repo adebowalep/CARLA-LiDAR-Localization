@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <stdexcept>
 
 #include "localization/transforms.h"
@@ -13,6 +14,29 @@ Cloud::ConstPtr prepareMap(const Cloud::ConstPtr& map, double voxel_size) {
   if (!map || map->empty()) throw std::invalid_argument("map cloud is empty");
   if (voxel_size <= 0) return map;
   return voxelDownsample(map, voxel_size);
+}
+
+// Returns what is wrong with the settings not checked by validate(registration).
+std::string checkSettings(const LocalizerConfig& c) {
+  if (!(c.map_voxel_size >= 0)) return "map.voxel_size must be >= 0";
+  if (!(c.preprocess.voxel_size >= 0)) return "filter.voxel_size must be >= 0";
+  if (!(c.preprocess.min_range >= 0)) return "filter.min_range must be >= 0";
+  if (!(c.preprocess.max_range >= 0) ||
+      (c.preprocess.max_range > 0 && c.preprocess.max_range <= c.preprocess.min_range))
+    return "filter.max_range must be 0 or greater than filter.min_range";
+  if (c.preprocess.outlier_removal && c.preprocess.outlier_neighbors <= 0)
+    return "filter.outlier_neighbors must be positive";
+  if (c.gates.min_points < 0) return "gate.min_points must be >= 0";
+  if (!(c.gates.min_spread >= 0)) return "gate.min_spread must be >= 0";
+  if (!(c.gates.min_inlier_ratio >= 0 && c.gates.min_inlier_ratio <= 1))
+    return "gate.min_inlier_ratio must be in [0, 1]";
+  if (!(c.gates.max_inlier_rmse > 0)) return "gate.max_inlier_rmse must be positive";
+  if (!(c.gates.max_translation_correction > 0))
+    return "gate.max_translation_correction must be positive";
+  if (!(c.gates.max_rotation_correction > 0))
+    return "gate.max_rotation_correction must be positive";
+  if (!(c.max_extrapolation >= 0)) return "motion.max_extrapolation must be >= 0";
+  return "";
 }
 
 // The acceptance gates widen while updates keep failing, up to this factor.
@@ -36,10 +60,14 @@ Localizer::Localizer(const LocalizerConfig& config, const Cloud::ConstPtr& map)
     : config_(config),
       map_(prepareMap(map, config.map_voxel_size)),
       matcher_(config.registration, map_),
-      predictor_(config.motion_prediction, config.max_extrapolation) {}
+      predictor_(config.motion_prediction, config.max_extrapolation) {
+  const std::string problem = checkSettings(config);
+  if (!problem.empty()) throw std::invalid_argument(problem);
+}
 
 void Localizer::initialize(const Eigen::Matrix4d& pose, double timestamp) {
   if (!isRigidTransform(pose)) throw std::invalid_argument("initial pose is not rigid");
+  if (!std::isfinite(timestamp)) throw std::invalid_argument("initial timestamp is not finite");
   predictor_.reset(pose, timestamp);
   initialized_ = true;
   rejections_ = 0;
@@ -94,11 +122,14 @@ Estimate Localizer::update(const Cloud& scan, double timestamp) {
 
   Estimate estimate;
   estimate.filtered = preprocessScan(scan, config_.preprocess);
-  const Eigen::Matrix4d prediction = predictor_.predict(timestamp);
+  const bool timed = std::isfinite(timestamp);
+  const Eigen::Matrix4d prediction = timed ? predictor_.predict(timestamp) : predictor_.lastPose();
   estimate.registration.transform = prediction;
 
   bool accepted = false;
-  if (static_cast<int>(estimate.filtered->size()) < config_.gates.min_points) {
+  if (!timed) {
+    estimate.reason = "invalid timestamp";
+  } else if (static_cast<int>(estimate.filtered->size()) < config_.gates.min_points) {
     estimate.reason = "scan too sparse";
   } else if (minimumSpread(*estimate.filtered) < config_.gates.min_spread) {
     estimate.reason = "degenerate scan geometry";

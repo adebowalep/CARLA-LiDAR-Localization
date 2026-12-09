@@ -13,6 +13,9 @@ jobs:
     container: ubuntu:20.04  # same distribution and PCL (1.10) as the course workspace
     env:
       DEBIAN_FRONTEND: noninteractive
+    defaults:
+      run:
+        shell: bash  # bash -eo pipefail, so a failure before a pipe is not hidden
     steps:
       - name: Install dependencies
         run: |
@@ -34,7 +37,7 @@ jobs:
             src/preprocessing tools
       - name: Configure
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLOC_REPLAY_HARNESS=ON \
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLOC_REPLAY_HARNESS=ON -DLOC_REQUIRE_TESTS=ON \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       - name: Build
         env:
@@ -48,5 +51,14 @@ jobs:
         run: |
           xvfb-run -a -s "-screen 0 1280x720x24" build/cloud_loc_harness \
             --config config/default.cfg --exit-on-result --log build/harness.csv \
-            | tee build/harness.log
+            2>&1 | tee build/harness.log
           grep -q '^PASSED' build/harness.log
+      - name: Upload replay logs (synthetic, not CARLA)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: replay-harness-logs
+          path: |
+            build/harness.log
+            build/harness.csv
+          if-no-files-found: ignore

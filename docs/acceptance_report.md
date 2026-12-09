@@ -38,7 +38,7 @@ Offline replay, not CARLA: 8 m/s, 10 Hz, five seeds, 1190 scans per method.
 | Max distance verified in replay (m) | 179.7 | 179.7 | 179.7 |
 | Latency-coupled replay drive | lost at 26.7 m | within limits | lost at 27.1 m |
 | One recorded CARLA scan, error (m) | 0.021 | 0.214 | 0.120 |
-| Passes rubric in CARLA | Yes (one drive, no minimum range) | Yes | Not measured |
+| Passes rubric in CARLA | Yes (one drive) | Yes | Not measured |
 
 Conditions and full tables: [evaluation.md](evaluation.md).
 
@@ -57,7 +57,7 @@ Conditions and full tables: [evaluation.md](evaluation.md).
 | Drive of at least 170 m | PASS | 170.3 m in CARLA |
 | Pose error never above 1.2 m | PASS | maximum 0.437 m over the graded 170.3 m |
 | Professional documentation | PASS | README and `docs/` |
-| Tests | PASS | 56 of 56 in the container |
+| Tests | PASS | 58 of 58 in the container |
 | Formatting and static analysis | PASS | clang-format 10 and cppcheck, exit code 0 |
 | GitHub Actions workflow | PASS | successful on GitHub |
 
@@ -70,12 +70,19 @@ Conditions and full tables: [evaluation.md](evaluation.md).
 * CARLA 0.9.9.4, NDT: 170.3 m, mean error 0.128 m, maximum 0.437 m, 2058 scans
   all accepted, 20 dropped, latency mean 48.2 ms, p95 60.3 ms.
   [Viewer](../results/carla/passing-run/viewer.png) and
-  [terminal](../assets/carla_clean_run_terminal.jpg).
+  [terminal](../assets/carla_clean_run_terminal.jpg). This drive was built at
+  `d09d0a3`.
+* After the input-validation and cleanup changes (`05f15a1`) the client was
+  rebuilt on the lab VM and driven again: 170.099 m, maximum error 0.486 m, mean
+  0.127 m, 1940 scans, 20 dropped
+  ([terminal](../results/carla/post-hardening-terminal.jpg)). Interrupting the
+  client with `SIGINT` then printed its summary and a restart spawned normally.
 
 ## F. Remaining limitations
 
-See [limitations.md](limitations.md). The main open item: when the first drive
-was left running, updates began to fail past 185.9 m.
+See [limitations.md](limitations.md). The main open item: with default settings
+tracking is lost near 185.9 m, where the map thins out
+([analysis](../results/carla/README.md#why-tracking-is-lost-near-185-m)).
 
 ## G. Reproduction
 
@@ -86,14 +93,14 @@ JOBS=1 scripts/docker-build-and-test.sh
 ```
 
 Benchmark and plots: [evaluation.md](evaluation.md#reproduce). Simulator run:
-[README](../README.md#run-it-in-the-workspace-lab-carla-0994).
+[setup](setup.md#c-simulator-client-course-vm-carla-0994).
 
 ## H. Next improvements, ranked
 
-1. Find why updates were rejected past 186 m.
-2. Compare NDT and ICP in CARLA, then voxel 1.0 m and ground removal.
+1. Make the inlier-ratio gate account for missing map coverage, and check it on a
+   second route.
+2. Compare NDT, ICP and hybrid in CARLA with repeated drives and steering.
 3. Compensate vehicle motion within accumulated sweeps.
 4. Make prediction robust to update times above 0.5 s.
 5. Fuse odometry or IMU.
 6. Add global relocalisation after loss.
-7. Test the full `libpcl-dev` configure path.

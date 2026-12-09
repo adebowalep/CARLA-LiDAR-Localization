@@ -2,14 +2,15 @@
 
 ## Live CARLA results
 
-* NDT with default settings was driven twice in CARLA 0.9.9.4, both passes, on
-  the same straight road without steering. ICP was driven once, without the
-  minimum-range filter, and passed with more dropped scans (614 against 20).
-  Hybrid was not driven there.
-* In the first drive the car was left running after the pass. Error stayed within
-  1.2 m up to 185.9 m, then updates were rejected ("too few map correspondences")
-  and the error reached 5.6 m. The cause was not investigated; the map ending or
-  a collision are untested guesses.
+* Every live drive used the same straight road without steering. NDT passed in
+  each full-length drive; ICP was driven once and passed with more dropped scans
+  (614 against 20); hybrid was not driven.
+* With default settings tracking is lost near 185.9 m, because the inlier-ratio
+  gate rejects accurate poses where the map thins out. A 0.4 gate avoided this in
+  one drive; it is not the default
+  ([evidence](../results/carla/README.md#why-tracking-is-lost-near-185-m)).
+* Nothing beyond 190.7 m has been measured: the car came to rest there in each
+  long run, and why was not inspected.
 * The client warns that the simulator's version string (`baf43b07`) differs from
   its API version (0.9.9.4). It did not stop the run.
 
@@ -18,8 +19,9 @@
 * All drive benchmarks use synthetic scans sampled from the map. They omit motion
   distortion, moving objects, unmapped surfaces, real sensor noise and CARLA's
   timing.
-* The standard `find_package(PCL)` path with a full `libpcl-dev` install was not
-  exercised here; the local container uses a trimmed PCL description.
+* The local Docker image uses a trimmed PCL description. The standard
+  `find_package(PCL)` path with full `libpcl-dev` is exercised by CI and by the
+  lab VM, not locally.
 
 ## Method
 

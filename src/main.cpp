@@ -22,6 +22,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <csignal>
+#include <cstdint>
 #include <cstdio>
 #include <exception>
 #include <fstream>
@@ -47,12 +49,22 @@ namespace {
 // Returns closer than this (squared, m^2) hit the ego vehicle.
 constexpr double kMinRangeSquared = 8.0;
 
+// The map origin is this spawn point, so it is not a runtime option.
+constexpr std::size_t kSpawnPoint = 1;
+constexpr std::size_t kVehicleBlueprint = 12;  // as in the starter code
+
+// Set by Ctrl+C or kill, so that the spawned actors are still removed.
+volatile std::sig_atomic_t stop_requested = 0;
+void requestStop(int) { stop_requested = 1; }
+
 // Filled by the keyboard callback, which runs inside viewer->spinOnce().
 std::vector<ControlState> pending_controls;
 bool refresh_view = false;
 
 struct Options {
   loc::AppConfig config;
+  std::string host = "localhost";
+  std::uint16_t port = 2000;  // CARLA RPC port
   std::string log_path = "localization_log.csv";
   std::string screenshot_path;  // saved when the run passes or fails
   std::string label;            // extra on-screen text
@@ -81,6 +93,12 @@ Options parseOptions(int argc, char** argv) {
       const auto equals = value.find('=');
       if (equals == std::string::npos) throw std::invalid_argument("--set needs key=value");
       loc::applySetting(value.substr(0, equals), value.substr(equals + 1), &options.config);
+    } else if (flag == "--host") {
+      options.host = value;
+    } else if (flag == "--port") {
+      const int port = std::stoi(value);
+      if (port <= 0 || port > 65535) throw std::invalid_argument("--port must be 1-65535");
+      options.port = static_cast<std::uint16_t>(port);
     } else if (flag == "--log") {
       options.log_path = value;
     } else if (flag == "--screenshot") {
@@ -184,27 +202,36 @@ void showText(pcl::visualization::PCLVisualizer::Ptr& viewer, const std::string&
   viewer->addText(text, 200, y, 32, r, g, b, id);
 }
 
-// Stops the sensor and removes the spawned actors on every exit path, so that a
-// restarted client does not collide with a leftover vehicle.
+// Removes the spawned actors on every exit path, so that a restarted client does
+// not collide with a leftover vehicle. It takes charge of the vehicle at once, in
+// case setting up the sensor or the viewer fails.
 class ActorGuard {
  public:
-  ActorGuard(boost::shared_ptr<cc::Sensor> sensor, boost::shared_ptr<cc::Vehicle> vehicle)
-      : sensor_(sensor), vehicle_(vehicle) {}
+  explicit ActorGuard(boost::shared_ptr<cc::Vehicle> vehicle) : vehicle_(vehicle) {}
   ActorGuard(const ActorGuard&) = delete;
   ActorGuard& operator=(const ActorGuard&) = delete;
+  void attach(boost::shared_ptr<cc::Sensor> sensor) { sensor_ = sensor; }
   ~ActorGuard() {
+    if (sensor_) {
+      attempt([this] { sensor_->Stop(); });
+      attempt([this] { sensor_->Destroy(); });
+    }
+    attempt([this] { vehicle_->Destroy(); });
+  }
+
+ private:
+  // One failed step must not skip the rest.
+  template <typename Step>
+  static void attempt(Step step) {
     try {
-      sensor_->Stop();
-      sensor_->Destroy();
-      vehicle_->Destroy();
+      step();
     } catch (const std::exception& error) {
       std::cerr << "cleanup failed: " << error.what() << std::endl;
     }
   }
 
- private:
-  boost::shared_ptr<cc::Sensor> sensor_;
   boost::shared_ptr<cc::Vehicle> vehicle_;
+  boost::shared_ptr<cc::Sensor> sensor_;
 };
 
 int run(const Options& options) {
@@ -226,14 +253,24 @@ int run(const Options& options) {
          "filtered_points,inlier_ratio,inlier_rmse_m,est_x,est_y,est_yaw,true_x,true_y,"
          "true_yaw,dropped_scans\n";
 
-  auto client = cc::Client("localhost", 2000);
-  client.SetTimeout(2s);
+  auto client = cc::Client(options.host, options.port);
+  client.SetTimeout(10s);  // a simulator that has just started answers slowly
   auto world = client.GetWorld();
 
   auto blueprint_library = world.GetBlueprintLibrary();
   auto vehicles = blueprint_library->Filter("vehicle");
-  auto spawn = world.GetMap()->GetRecommendedSpawnPoints()[1];
-  auto ego_actor = world.SpawnActor((*vehicles)[12], spawn);
+  const auto spawn_points = world.GetMap()->GetRecommendedSpawnPoints();
+  if (spawn_points.size() <= kSpawnPoint || vehicles->size() <= kVehicleBlueprint) {
+    std::cerr << "the simulator does not offer the expected spawn point or vehicle" << std::endl;
+    return 1;
+  }
+  // Declared before the guard: the sensor callback is stopped before this goes.
+  loc::ScanBuffer scans(static_cast<std::size_t>(std::max(options.config.scan_min_points, 1)));
+  std::signal(SIGINT, requestStop);
+  std::signal(SIGTERM, requestStop);
+  auto ego_actor = world.SpawnActor((*vehicles)[kVehicleBlueprint], spawn_points[kSpawnPoint]);
+  auto vehicle = boost::static_pointer_cast<cc::Vehicle>(ego_actor);
+  ActorGuard guard(vehicle);
 
   // LiDAR configuration (as supplied with the starter code).
   auto lidar_bp = *(blueprint_library->Find("sensor.lidar.ray_cast"));
@@ -249,16 +286,13 @@ int run(const Options& options) {
   const auto lidar_transform = cg::Transform(cg::Location(-0.5, 0, 1.8));
   auto lidar_actor = world.SpawnActor(lidar_bp, lidar_transform, ego_actor.get());
   auto lidar = boost::static_pointer_cast<cc::Sensor>(lidar_actor);
-  auto vehicle = boost::static_pointer_cast<cc::Vehicle>(ego_actor);
+  guard.attach(lidar);
 
   pcl::visualization::PCLVisualizer::Ptr viewer(new pcl::visualization::PCLVisualizer("3D Viewer"));
   viewer->setBackgroundColor(0, 0, 0);
   viewer->setSize(1280, 720);
   viewer->registerKeyboardCallback(keyboardEventOccurred, nullptr);
   renderPointCloud(viewer, map_cloud, "map", Color(0, 0, 1));
-
-  loc::ScanBuffer scans(static_cast<std::size_t>(std::max(options.config.scan_min_points, 1)));
-  const ActorGuard guard(lidar, vehicle);  // declared after scans: stops the callback first
 
   lidar->Listen([&scans](auto data) {
     auto measurement = boost::static_pointer_cast<csd::LidarMeasurement>(data);
@@ -279,7 +313,7 @@ int run(const Options& options) {
   bool reported = false;
   Pose estimated;
 
-  while (!viewer->wasStopped()) {
+  while (!viewer->wasStopped() && !stop_requested) {
     loc::Scan scan;
     if (!scans.take(&scan, 5ms)) {
       world.Tick(1s);

@@ -6,4 +6,4 @@ mkdir -p results/local
 stamp="$(date +%Y%m%d-%H%M%S)"
 ./build/cloud_loc --config config/default.cfg \
   --log "results/local/run-$stamp.csv" --screenshot "results/local/run-$stamp.png" "$@" |
-  tee "results/local/run-$stamp.txt"
+  tee -i "results/local/run-$stamp.txt"  # -i: Ctrl+C lets the client clean up

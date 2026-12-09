@@ -1,0 +1,4 @@
+Loaded 143949 map points
+start position (65.5166, 7.80842), yaw 0.0149369 rad
+PASSED: distance 170.089 m, max pose error 0.480076 m
+scans 2520, mean error 0.624696 m, max error 5.91045 m, distance within limit 185.61 m, dropped scans 557

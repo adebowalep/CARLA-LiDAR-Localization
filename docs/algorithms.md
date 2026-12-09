@@ -39,6 +39,13 @@ The relative motion between the last two accepted poses, expressed in the body
 frame, is scaled by the elapsed-time ratio and applied to the last pose.
 Extrapolation is capped at `motion.max_extrapolation` seconds.
 
+## Input checks
+
+The localizer refuses to start with out-of-range settings (for example a
+negative `motion.max_extrapolation`, or `gate.min_inlier_ratio` above 1). A scan
+with a non-finite timestamp is rejected ("invalid timestamp") without touching
+the motion state; a scan older than the last accepted one is rejected as stale.
+
 ## Acceptance gates
 
 Every method is judged by the same independent measurements:

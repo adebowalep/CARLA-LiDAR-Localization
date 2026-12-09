@@ -1,0 +1,4 @@
+Model:                              85
+Model name:                         Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz
+4
+GPU 0: Tesla T4
