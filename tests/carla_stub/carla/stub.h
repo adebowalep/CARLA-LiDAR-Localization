@@ -139,6 +139,7 @@ struct ActorBlueprint {
 struct BlueprintLibrary {
   ActorBlueprint blueprint;
   const BlueprintLibrary* Filter(const std::string&) const { return this; }
+  std::size_t size() const { return 20; }
   const ActorBlueprint& operator[](std::size_t) const { return blueprint; }
   const ActorBlueprint* Find(const std::string&) const { return &blueprint; }
 };

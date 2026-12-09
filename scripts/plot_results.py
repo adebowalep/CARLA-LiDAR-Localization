@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
-"""Plots benchmark output (drives.csv, trace_*.csv) or a cloud_loc run log.
+"""Plots benchmark output or cloud_loc run logs, and recomputes run metrics.
 
 usage: plot_results.py benchmark <results_dir> <output_dir>
        plot_results.py run <localization_log.csv> <output_dir>
+       plot_results.py summary <log.csv> [<log.csv> ...]   (no matplotlib needed)
+
+Definitions used by "summary", one log row per processed scan:
+  error      planar distance between estimate and ground truth
+  distance   straight-line distance of the true position from the start
+  within     farthest distance reached before the error first exceeded 1.2 m
+  accepted   rows whose status is not "predicted", out of processed scans
+             (dropped scans are never processed and are not in the denominator)
+  latency    Localizer::update only: filtering, registration, gates, recovery
 """
 import csv
 import os
 import sys
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 
 METHODS = ("icp", "ndt", "hybrid")
 # Colour-blind-safe, distinct line styles so overlapping curves stay readable.
@@ -23,14 +28,23 @@ def read(path):
         return list(csv.DictReader(handle))
 
 
+def pyplot():
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    return plt
+
+
 def save(figure, output, name):
     figure.tight_layout()
     figure.savefig(os.path.join(output, name), dpi=130)
-    plt.close(figure)
+    pyplot().close(figure)
 
 
 def line_plot(series, x, y, xlabel, ylabel, title, output, name, limit=None):
-    figure, axes = plt.subplots(figsize=(8, 4))
+    figure, axes = pyplot().subplots(figsize=(8, 4))
     for label, rows in series.items():
         colour, style = STYLE.get(label, ("#0072B2", "-"))
         axes.plot([float(r[x]) for r in rows], [float(r[y]) for r in rows],
@@ -58,7 +72,7 @@ def benchmark(results, output):
               "Latency per scan, 8 m/s" + note, output, "latency_over_time.png")
 
     voxel = [r for r in read(os.path.join(results, "drives.csv")) if r["experiment"] == "voxel"]
-    figure, axes = plt.subplots(1, 2, figsize=(10, 4))
+    figure, axes = pyplot().subplots(1, 2, figsize=(10, 4))
     for method in METHODS:
         rows = [r for r in voxel if r["method"] == method]
         colour, style = STYLE[method]
@@ -87,18 +101,53 @@ def run(path, output):
               "Pose error over distance", output, "run_error_over_distance.png", limit=1.2)
     line_plot(series, "time_s", "latency_ms", "sim time (s)", "latency (ms)",
               "Registration latency", output, "run_latency.png")
+    report(metrics(rows))
+
+
+def metrics(rows, limit=1.2):
     errors = [float(r["error_m"]) for r in rows]
     latency = sorted(float(r["latency_ms"]) for r in rows)
-    accepted = sum(r["status"] != "predicted" for r in rows)
-    print(f"scans {len(rows)}  accepted {accepted / len(rows):.1%}")
-    print(f"error mean {sum(errors) / len(errors):.3f} m  max {max(errors):.3f} m")
-    print(f"latency mean {sum(latency) / len(latency):.1f} ms  "
-          f"p95 {latency[int(0.95 * (len(latency) - 1))]:.1f} ms")
-    print(f"final distance {float(rows[-1]['distance_m']):.1f} m")
+    within = 0.0
+    for row in rows:
+        if float(row["error_m"]) > limit:
+            break
+        within = max(within, float(row["distance_m"]))
+    return {
+        "scans": len(rows),
+        "accepted": sum(r["status"] != "predicted" for r in rows),
+        "dropped": int(rows[-1]["dropped_scans"]),
+        "mean_error": sum(errors) / len(errors),
+        "max_error": max(errors),
+        "distance": max(float(r["distance_m"]) for r in rows),
+        "within": within,
+        "mean_latency": sum(latency) / len(latency),
+        "p95_latency": latency[int(0.95 * (len(latency) - 1))],
+    }
+
+
+def report(m):
+    print(f"scans {m['scans']}  accepted {m['accepted']} ({m['accepted'] / m['scans']:.1%})"
+          f"  dropped {m['dropped']}")
+    print(f"error mean {m['mean_error']:.3f} m  max {m['max_error']:.3f} m")
+    print(f"distance {m['distance']:.1f} m  within 1.2 m up to {m['within']:.1f} m")
+    print(f"latency mean {m['mean_latency']:.1f} ms  p95 {m['p95_latency']:.1f} ms")
+
+
+def summary(paths):
+    for path in paths:
+        rows = read(path)
+        print(f"== {path}")
+        if rows:
+            report(metrics(rows))
+        else:
+            print("log is empty")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4 or sys.argv[1] not in ("benchmark", "run"):
+    if len(sys.argv) >= 3 and sys.argv[1] == "summary":
+        summary(sys.argv[2:])
+    elif len(sys.argv) == 4 and sys.argv[1] in ("benchmark", "run"):
+        os.makedirs(sys.argv[3], exist_ok=True)
+        {"benchmark": benchmark, "run": run}[sys.argv[1]](sys.argv[2], sys.argv[3])
+    else:
         sys.exit(__doc__)
-    os.makedirs(sys.argv[3], exist_ok=True)
-    {"benchmark": benchmark, "run": run}[sys.argv[1]](sys.argv[2], sys.argv[3])
