@@ -31,7 +31,7 @@ accurate. A drive stops early once error exceeds 20 m.
 
 | Method | Mean error (m) | Max error (m) | Mean latency (ms) | p95 latency, range over seeds (ms) | Accepted | Max distance verified in replay (m) | All replay drives within limits | Passes rubric in CARLA |
 |---|---|---|---|---|---|---|---|---|
-| ICP | 0.126 | 0.249 | 349 | 598–734 | 100 % of 1190 | 179.7 | 28 / 30 | Not measured |
+| ICP | 0.126 | 0.249 | 349 | 598–734 | 100 % of 1190 | 179.7 | 28 / 30 | Yes (one drive, no minimum range) |
 | NDT | 0.047 | 0.209 | 118 | 135–174 | 100 % of 1190 | 179.7 | 28 / 30 | Yes |
 | Hybrid | 0.129 | 0.247 | 488 | 674–836 | 100 % of 1190 | 179.7 | 28 / 30 | Not measured |
 

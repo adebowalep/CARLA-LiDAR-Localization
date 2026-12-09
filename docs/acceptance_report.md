@@ -38,7 +38,7 @@ Offline replay, not CARLA: 8 m/s, 10 Hz, five seeds, 1190 scans per method.
 | Max distance verified in replay (m) | 179.7 | 179.7 | 179.7 |
 | Latency-coupled replay drive | lost at 26.7 m | within limits | lost at 27.1 m |
 | One recorded CARLA scan, error (m) | 0.021 | 0.214 | 0.120 |
-| Passes rubric in CARLA | Not measured | Yes | Not measured |
+| Passes rubric in CARLA | Yes (one drive, no minimum range) | Yes | Not measured |
 
 Conditions and full tables: [evaluation.md](evaluation.md).
 

@@ -168,7 +168,7 @@ seeds, laptop CPU inside Docker.
 
 | Method | Mean error (m) | Max error (m) | Mean latency (ms) | Replay drives within limits | Passes rubric in CARLA |
 |---|---|---|---|---|---|
-| ICP | 0.126 | 0.249 | 349 | 28 / 30 | Not measured |
+| ICP | 0.126 | 0.249 | 349 | 28 / 30 | Yes (one drive, no minimum range) |
 | **NDT** (default) | 0.047 | 0.209 | 118 | 28 / 30 | Yes |
 | Hybrid | 0.129 | 0.247 | 488 | 28 / 30 | Not measured |
 
