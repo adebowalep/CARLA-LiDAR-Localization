@@ -7,7 +7,14 @@
 
 namespace loc {
 
+// The defaults here must match config/default.cfg, so that running ./cloud_loc
+// without --config behaves the same as running with it.
 struct AppConfig {
+  AppConfig() {
+    localizer.registration.method = Method::kNdt;
+    localizer.preprocess.min_range = 2.83;  // drops returns from the ego vehicle
+  }
+
   LocalizerConfig localizer;
   int scan_min_points = 5000;  // raw points accumulated per scan
   std::string map_path = "maps/map.pcd";

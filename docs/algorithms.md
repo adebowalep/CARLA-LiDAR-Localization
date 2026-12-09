@@ -2,7 +2,8 @@
 
 The default is NDT: in replay it took about a third of ICP's time per scan with
 lower error, although ICP was closer on the one recorded CARLA scan (see
-[evaluation.md](evaluation.md)). NDT passed the drive in CARLA; ICP was not driven there.
+[evaluation.md](evaluation.md)). Both passed a drive in CARLA ([run data](../results/carla/README.md)); ICP
+dropped far more scans.
 
 ## Preprocessing
 

@@ -9,7 +9,7 @@ Extended from Udacity's scan-matching starter code (see [NOTICE.md](NOTICE.md)).
 | Item | Status |
 |---|---|
 | Library, tools, tests, replay harness build (Ubuntu 20.04, PCL 1.10) | verified in a container |
-| 55 unit, synthetic-registration, failure and integration tests | passed in that container |
+| 56 unit, synthetic-registration, failure and integration tests | passed in that container |
 | Offline replay benchmark | measured, see [evaluation](docs/evaluation.md) |
 | `cloud_loc` built against LibCarla (course VM) | verified |
 | 170 m drive at medium speed with pose error ≤ 1.2 m in CARLA | **passed**: 170.3 m, max error 0.437 m |
@@ -117,8 +117,11 @@ rejection reason and latency of every scan.
 
 ## Configuration
 
-All settings live in [`config/default.cfg`](config/default.cfg); override any of
-them with `--set key=value`.
+All settings are listed in [`config/default.cfg`](config/default.cfg). The same
+values are built in, so `./cloud_loc` needs no arguments; load a changed file with
+`--config`, or override one value with `--set key=value`.
+
+The main program is `src/main.cpp`, which replaces the starter's `c3-main.cpp`.
 
 | Key | Default | Meaning |
 |---|---|---|

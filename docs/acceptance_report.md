@@ -57,7 +57,7 @@ Conditions and full tables: [evaluation.md](evaluation.md).
 | Drive of at least 170 m | PASS | 170.3 m in CARLA |
 | Pose error never above 1.2 m | PASS | maximum 0.437 m over the graded 170.3 m |
 | Professional documentation | PASS | README and `docs/` |
-| Tests | PASS | 55 of 55 in the container |
+| Tests | PASS | 56 of 56 in the container |
 | Formatting and static analysis | PASS | clang-format 10 and cppcheck, exit code 0 |
 | GitHub Actions workflow | PASS | successful on GitHub |
 

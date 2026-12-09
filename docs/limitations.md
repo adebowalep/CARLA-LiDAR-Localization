@@ -3,7 +3,9 @@
 ## Live CARLA results
 
 * NDT with default settings was driven twice in CARLA 0.9.9.4, both passes, on
-  the same straight road without steering. ICP and hybrid were not driven there.
+  the same straight road without steering. ICP was driven once, without the
+  minimum-range filter, and passed with more dropped scans (614 against 20).
+  Hybrid was not driven there.
 * In the first drive the car was left running after the pass. Error stayed within
   1.2 m up to 185.9 m, then updates were rejected ("too few map correspondences")
   and the error reached 5.6 m. The cause was not investigated; the map ending or
