@@ -101,7 +101,9 @@ measurement's sensor transform, which would also leak truth, is never read.
 
 ## 6. Timing
 
-* The callback only filters by range and appends under a mutex.
+* The callback only filters by range and appends under a mutex. It always drops
+  returns closer than √8 ≈ 2.83 m (the vehicle itself), as the starter did, so a
+  smaller `filter.min_range` has no effect in the client.
 * A completed scan overwrites any unconsumed one, so there is no backlog; the
   overwrite count is logged as `dropped_scans`.
 * Prediction uses the sensor's simulation timestamps, so a slow frame widens the

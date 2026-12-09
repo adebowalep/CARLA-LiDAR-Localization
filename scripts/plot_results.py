@@ -4,6 +4,7 @@
 usage: plot_results.py benchmark <results_dir> <output_dir>
        plot_results.py run <localization_log.csv> <output_dir>
        plot_results.py summary <log.csv> [<log.csv> ...]   (no matplotlib needed)
+       plot_results.py compare <out.png> <label>=<log.csv> [...]
 
 Definitions used by "summary", one log row per processed scan:
   error      planar distance between estimate and ground truth
@@ -143,9 +144,35 @@ def summary(paths):
             print("log is empty")
 
 
+def compare(output, runs):
+    """Error and inlier ratio against distance for several run logs."""
+    plt = pyplot()
+    figure, axes = plt.subplots(2, 1, figsize=(8, 6), sharex=True)
+    for item in runs:
+        label, path = item.rsplit("=", 1)  # labels may contain "="
+        rows = read(path)
+        distance = [float(r["distance_m"]) for r in rows]
+        for axis, key in zip(axes, ("error_m", "inlier_ratio")):
+            axis.plot(distance, [float(r[key]) for r in rows], label=label, linewidth=1)
+    axes[0].axhline(1.2, color="grey", linestyle="--", linewidth=1)
+    axes[0].set_ylabel("planar error (m)")
+    axes[1].axhline(0.6, color="grey", linestyle="--", linewidth=1)
+    axes[1].set_ylabel("inlier ratio")
+    axes[1].set_xlabel("distance from start (m)")
+    axes[1].set_xlim(140, 192)
+    axes[0].legend()
+    for axis in axes:
+        axis.grid(alpha=0.3)
+    figure.tight_layout()
+    figure.savefig(output, dpi=120)
+    plt.close(figure)
+
+
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "summary":
         summary(sys.argv[2:])
+    elif len(sys.argv) >= 4 and sys.argv[1] == "compare":
+        compare(sys.argv[2], sys.argv[3:])
     elif len(sys.argv) == 4 and sys.argv[1] in ("benchmark", "run"):
         os.makedirs(sys.argv[3], exist_ok=True)
         {"benchmark": benchmark, "run": run}[sys.argv[1]](sys.argv[2], sys.argv[3])

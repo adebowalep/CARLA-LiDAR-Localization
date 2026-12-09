@@ -1,208 +1,157 @@
-# CARLA LiDAR scan-matching localization
+# CARLA LiDAR Localization
 
-Estimates the pose of a vehicle in CARLA by registering each LiDAR scan to a
-point-cloud map (`maps/map.pcd`) with NDT, ICP, or NDT followed by ICP.
-Extended from Udacity's scan-matching starter code (see [NOTICE.md](NOTICE.md)).
+**C++ scan-to-map localization in the CARLA simulator, using NDT, ICP or both.**
 
-## Status
+[![CI](https://github.com/adebowalep/CARLA-LiDAR-Localization/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adebowalep/CARLA-LiDAR-Localization/actions/workflows/ci.yml)
+[![C++14](https://img.shields.io/badge/C%2B%2B-14-00599C?style=flat)](CMakeLists.txt)
+[![PCL 1.10](https://img.shields.io/badge/PCL-1.10-2C5F2D?style=flat)](docs/setup.md)
+[![Eigen 3](https://img.shields.io/badge/Eigen-3-5C4B8A?style=flat)](docs/architecture.md)
+[![CARLA 0.9.9.4](https://img.shields.io/badge/CARLA-0.9.9.4-444444?style=flat)](results/carla/README.md)
+[![CMake](https://img.shields.io/badge/build-CMake-064F8C?style=flat)](CMakeLists.txt)
+[![Docker](https://img.shields.io/badge/tests-Docker-2496ED?style=flat)](docker)
 
-| Item | Status |
-|---|---|
-| Library, tools, tests, replay harness build (Ubuntu 20.04, PCL 1.10) | verified in a container |
-| 56 unit, synthetic-registration, failure and integration tests | passed in that container |
-| Offline replay benchmark | measured, see [evaluation](docs/evaluation.md) |
-| `cloud_loc` built against LibCarla (course VM) | verified |
-| 170 m drive at medium speed with pose error ≤ 1.2 m in CARLA | **passed**: 170.3 m, max error 0.437 m |
+A vehicle in CARLA estimates its own pose by registering each LiDAR scan to a
+point-cloud map. The true pose sets the starting origin and measures the error;
+it never corrects the estimate. The project covers the whole loop: threaded
+sensor input, filtering, motion prediction, registration, rejection of bad
+updates, logging and offline testing.
 
-![CARLA drive passing, with the aligned scan in red over the map](results/carla/passing-run/viewer.png)
+![CARLA viewer after the graded drive: aligned scan in red over the blue map](results/carla/passing-run/viewer.png)
 
-## Features
+## Measured results
 
-* NDT, ICP and hybrid registration, selectable at run time
-* Range cropping and voxel-grid filtering; optional ground and outlier removal
-* Constant-velocity motion prediction from sensor timestamps
-* Quality gates on every update, with rejection reasons, and a local recovery search
-* Thread-safe, newest-scan-only hand-off from the LiDAR callback
-* Ground truth used only to set the starting origin and to measure error
-* Per-scan CSV log, pass/fail summary, viewer screenshot and plotting script
-* Offline benchmark and a replay harness that run without CARLA
+**Live CARLA 0.9.9.4**, NDT, default settings, one straight road without
+steering, medium speed. One drive, stopped at the 170 m target:
+
+| Distance | Mean / max pose error | Scans processed | Accepted | Mean / p95 update latency |
+|---|---|---|---|---|
+| 170.3 m | 0.128 / 0.437 m | 2058 (20 dropped) | 2058 | 48.2 / 60.3 ms |
+
+Error is the horizontal distance from ground truth; "accepted" means the update
+passed the quality gates, not that it was proven accurate
+([definitions](docs/evaluation.md#definitions),
+[logs and plots](results/carla/README.md), Tesla T4 lab VM).
+
+**Known failure.** Driven farther, the default settings lose tracking at about
+185.9 m (seen in two drives). The map thins out there and the inlier-ratio gate
+starts rejecting poses that are still accurate. With the gate lowered to 0.4 one
+drive stayed within 0.51 m to 190.7 m
+([evidence](results/carla/README.md#why-tracking-is-lost-near-185-m)).
+
+**Offline replay** compares the methods on synthetic scans sampled from the map,
+on a laptop CPU in Docker. It is not CARLA.
+
+| Method | Mean / max error (m) | Mean latency (ms) | Driven live in CARLA |
+|---|---|---|---|
+| **NDT** (default) | 0.047 / 0.209 | 118 | yes, repeatedly |
+| ICP | 0.126 / 0.249 | 349 | one drive, passed (max 0.423 m) |
+| Hybrid (NDT then ICP) | 0.129 / 0.247 | 488 | no |
+
+Errors and latency: 8 m/s, 10 Hz, five noise seeds. Across the whole benchmark
+(speeds, scan gaps, voxel sizes, ablations) 28 of 30 drives per method stayed
+within 1.2 m for 170 m ([all tables, including failures](docs/evaluation.md)).
+
+## What was built
+
+Udacity's starter supplied the simulator set-up, viewer, map and three blank
+steps. Added here:
+
+* NDT, ICP and hybrid scan matching using PCL's registration algorithms
+* constant-velocity prediction, quality gates with logged rejection reasons, and
+  a local recovery search
+* a mutex-protected, newest-scan-only hand-off replacing an unsynchronised one
+* a diagnostic that found CARLA's LiDAR axes differ from the map's
+* per-scan logging, tests, an offline benchmark and a replay harness
+
+Details and provenance: [NOTICE.md](NOTICE.md). This is localization against a
+given map, not SLAM.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  S[LiDAR scans] --> F[Filter] --> R[NDT / ICP / hybrid]
+  S[LiDAR callback] --> B[Scan buffer] --> F[Range crop and voxel filter]
+  F --> R[NDT / ICP / hybrid]
   M[(Point-cloud map)] --> R
-  P[Motion prediction] --> R
-  R --> G{Quality gates} -->|accepted| E[Pose estimate]
-  G -->|rejected| P
+  P[Motion prediction] -->|initial guess| R
+  R --> G{Quality gates}
+  G -->|accepted| E[Pose estimate]
+  G -->|rejected| X[Use prediction, then recovery search]
   E --> P
+  T[Ground truth] -.->|scoring only| L[Viewer and CSV log]
+  E --> L
 ```
 
-Details: [architecture](docs/architecture.md), [algorithms](docs/algorithms.md).
+More: [architecture](docs/architecture.md), [algorithms](docs/algorithms.md).
 
-## Requirements
+## Quick start
 
-* **Simulator client:** the course workspace (Ubuntu 20.04, CARLA 0.9.9.4 source
-  build in `/opt/carla-source`, PCL, Eigen, CMake, a GPU-backed display).
-* **Tests and benchmark only:** Docker, or Ubuntu 20.04 with `libpcl-dev` and
-  `libgtest-dev`. See [setup](docs/setup.md).
-
-## Run it in the workspace lab (CARLA 0.9.9.4)
-
-All commands are run from this project directory.
-
-1. Create the CARLA client libraries:
-
-```bash
-bash scripts/make-libcarla-install.sh
-```
-
-2. Configure:
-
-```bash
-cmake -S . -B build -DLOC_BUILD_TESTS=OFF
-```
-
-3. Build (about several minutes; PCL templates are slow to compile):
-
-```bash
-cmake --build build --target cloud_loc -- -j2
-```
-
-4. In a **second terminal**, start the simulator:
-
-```bash
-bash scripts/run_carla.sh
-```
-
-   If that fails, use the course's launcher: `su - student`, then
-   `/home/workspace/run-carla.sh`.
-
-5. Back in the first terminal:
-
-```bash
-bash scripts/run_localization.sh
-```
-
-Click the viewer, tap **Up** three times, steer with **Left/Right**, press **a**
-for a top-down view, and drive until the distance reads at least 170 m. The log
-and a screenshot are saved under `results/local/`. A line starting `PASSED` or
-`FAILED` is printed.
-
-To plot a saved run (needs Python with matplotlib), pass its log file:
-
-```bash
-python3 scripts/plot_results.py run results/local/run-TIMESTAMP.csv results/local/plots
-```
-
-### If the error grows
-
-Try, one at a time:
-
-```bash
-bash scripts/run_localization.sh --set method=icp
-```
-
-```bash
-bash scripts/run_localization.sh --set filter.voxel_size=1.0
-```
-
-```bash
-bash scripts/run_localization.sh --set scan.min_points=3000
-```
-
-Keep the `results/local/` log from each attempt: it records the error, status,
-rejection reason and latency of every scan.
-
-## Configuration
-
-All settings are listed in [`config/default.cfg`](config/default.cfg). The same
-values are built in, so `./cloud_loc` needs no arguments; load a changed file with
-`--config`, or override one value with `--set key=value`.
-
-The main program is `src/main.cpp`, which replaces the starter's `c3-main.cpp`.
-
-| Key | Default | Meaning |
-|---|---|---|
-| `method` | `ndt` | `icp`, `ndt` or `hybrid` |
-| `sensor.yaw_deg`, `sensor.flip_z` | 90, true | CARLA LiDAR axes to vehicle axes |
-| `scan.min_points` | 5000 | raw points collected per scan |
-| `filter.voxel_size` | 0.5 | scan voxel leaf (m) |
-| `filter.remove_ground` | false | drop ground points |
-| `gate.min_inlier_ratio` | 0.6 | reject weak alignments |
-| `gate.max_translation_correction` | 1.5 | reject jumps from the prediction (m) |
-| `motion.enabled` | true | constant-velocity prediction |
-
-## Tests and benchmark without CARLA
-
-Build and test in a container:
+Build and test without CARLA (needs Docker):
 
 ```bash
 JOBS=1 scripts/docker-build-and-test.sh
 ```
 
-Reproducing the benchmark is described in [evaluation](docs/evaluation.md#reproduce).
+Recompute the live-run figures from the committed logs (Python only):
 
-## Results
+```bash
+python3 scripts/plot_results.py summary results/carla/passing-run/log.csv
+```
 
-### CARLA 0.9.9.4, course VM (NDT, default settings)
+Run the simulator client on a CARLA 0.9.9.4 machine with a source build in
+`/opt/carla-source`; start the simulator first
+([full steps](docs/setup.md#c-simulator-client-course-vm-carla-0994)):
 
-Medium speed (three Up taps), one drive that stopped itself at the result:
+```bash
+bash scripts/make-libcarla-install.sh
+```
 
-| Distance | Mean error | Max error | Scans | Accepted | Mean / p95 latency |
-|---|---|---|---|---|---|
-| 170.3 m | 0.128 m | 0.437 m | 2058 | 100 % | 48.2 / 60.3 ms |
+```bash
+cmake -S . -B build -DLOC_BUILD_TESTS=OFF
+```
 
-![Terminal output of that drive](assets/carla_clean_run_terminal.jpg)
+```bash
+cmake --build build --target cloud_loc -- -j2
+```
 
-Per-scan logs and plots: [results/carla](results/carla/README.md).
+```bash
+bash scripts/run_localization.sh
+```
 
-An earlier drive also passed (maximum error 0.55 m at 170 m). Left running, it stayed within 1.2 m up to 185.9 m, then updates began to
-be rejected and the error reached 5.6 m; see [limitations](docs/limitations.md).
+Settings are in [`config/default.cfg`](config/default.cfg); override one with
+`--set key=value`, for example `--set method=icp`.
 
-### Offline replay
+## Engineering decisions
 
-**Offline replay on synthetic scans, not CARLA.** 8 m/s, 10 Hz scans, five noise
-seeds, laptop CPU inside Docker.
+| Decision | Reason |
+|---|---|
+| NDT by default | Lowest replay error and latency; the only method that kept up when scan timing followed its own latency |
+| Own acceptance gates | PCL reports convergence even at the iteration limit |
+| Process only the newest scan | A backlog would register stale data; drops are counted instead |
+| No LiDAR mount offset | The supplied map was built without it; applying it would bias the pose |
+| Keep the 0.6 inlier gate | Lowering it fixed the end-of-map loss in one drive, but is untested elsewhere |
 
-| Method | Mean error (m) | Max error (m) | Mean latency (ms) | Replay drives within limits | Passes rubric in CARLA |
-|---|---|---|---|---|---|
-| ICP | 0.126 | 0.249 | 349 | 28 / 30 | Yes (one drive, no minimum range) |
-| **NDT** (default) | 0.047 | 0.209 | 118 | 28 / 30 | Yes |
-| Hybrid | 0.129 | 0.247 | 488 | 28 / 30 | Not measured |
+## Testing and reproducibility
 
-![Error over distance in replay](assets/plots/error_over_distance.png)
-
-The full tables, including the cases that failed, are in
-[evaluation](docs/evaluation.md).
+* Unit, synthetic-registration, failure-case and integration tests run in
+  [GitHub Actions](.github/workflows/ci.yml), with format and static-analysis
+  checks.
+* The replay harness runs the real application and viewer against an imitation
+  CARLA API. CI does **not** build against LibCarla or run the simulator.
+* Live runs are checked in with their settings and code version, and the
+  [benchmark](docs/evaluation.md#reproduce) regenerates from source.
 
 ![Replay harness viewer, not CARLA](assets/replay_harness_viewer.png)
 
-*The application's viewer driven by the replay harness. This is not a CARLA
-screenshot.*
-
-## Challenges
-
-* **Scan hand-off.** The starter shared clouds between threads without a lock and
-  could lose or split sweeps.
-* **Sensor axes.** Live CARLA points arrive a quarter turn from the map with z
-  inverted; every update was rejected until `cloud_loc --diagnose` found this.
-* **Frames.** The supplied map was built without the LiDAR mount offset, so
-  applying that offset would bias every pose.
-* **Trusting registration.** PCL's convergence flag is true even at the iteration
-  limit, so independent inlier and motion gates are needed.
-* **Latency.** Slow registration widens the gap between scans; in replay this
-  broke ICP and hybrid when scan timing followed their own latency.
-* **Recovery.** An early version could accept a weaker alignment 1.1 m off; it now
-  picks the best-supported candidate before applying the gate.
+*Replay harness, not CARLA.*
 
 ## Limitations and future work
 
-See [limitations](docs/limitations.md) and the
-[acceptance report](docs/acceptance_report.md). The next steps, in order: find out why updates
-failed past 186 m; tune voxel size and ground removal on live scans; compensate motion within a
-sweep; fuse odometry or IMU; add global relocalisation.
+One short straight road in a static map; no steering, traffic or motion
+compensation; recovery searches only a few metres. Next: a gate that accounts
+for missing map coverage, motion compensation, odometry or IMU fusion, and
+global relocalisation. See [limitations](docs/limitations.md) and the
+[acceptance report](docs/acceptance_report.md).
 
 ## Layout
 
@@ -210,16 +159,13 @@ sweep; fuse odometry or IMU; add global relocalisation.
 |---|---|
 | `src/`, `include/` | client application and localization library |
 | `tests/` | tests, recorded scan, imitation CARLA API |
-| `tools/`, `scripts/` | benchmark, replay LiDAR, build/run/plot scripts |
+| `tools/`, `scripts/` | benchmark, replay LiDAR, build, run and plot scripts |
 | `config/`, `maps/` | settings and point-cloud map |
-| `docs/`, `results/`, `assets/` | documentation, benchmark data, figures |
+| `docs/`, `results/`, `assets/` | documentation, run data, figures |
 
 ## Attribution
 
-Starter code, map and recorded scan come from Udacity's
-`nd0013_cd2693_Exercise_Starter_Code`; rpclib headers are MIT licensed. The
-supplied archive has no licence file, so check the upstream terms before
-publishing. Details in [NOTICE.md](NOTICE.md).
-
-The lab does not keep files between sessions. Download `results/` (or push your
-work to your own repository) before the session ends.
+Extends Udacity's `nd0013_cd2693_Exercise_Starter_Code`; the map, recorded scan,
+viewer helpers and two scripts come from it. The rpclib headers are MIT
+licensed. The supplied archive has no licence file, so this repository declares
+none: check the upstream terms before redistributing. See [NOTICE.md](NOTICE.md).
