@@ -82,8 +82,14 @@ The library depends only on PCL and Eigen, so it is tested without CARLA.
   (test `AlignsRecordedCarlaScanToProjectMap`). Applying the extrinsic would add
   a 0.5 m bias. If the map is ever rebuilt with the extrinsic, both sides must
   change together.
-* **Handedness:** CARLA's frame is left-handed. Map, scans and truth all use the
-  same raw axes, so registration needs no conversion.
+* **LiDAR axes:** CARLA 0.9.9.4 does not report points on the vehicle's axes. The
+  client rotates them 90° about z and negates z (`sensor.yaw_deg`,
+  `sensor.flip_z`). Measured on a live stationary scan with
+  `cloud_loc --diagnose`: 98 % of points matched the map this way, against 8 %
+  unconverted and 49 % for the next-best of the 16 combinations. The recorded
+  course scan in `tests/data` is already on the map's axes.
+* **Handedness:** CARLA's frame is left-handed. Map, converted scans and truth
+  use the same axes.
 
 ## 5. Ground-truth boundary
 

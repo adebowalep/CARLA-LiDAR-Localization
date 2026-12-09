@@ -81,6 +81,13 @@ struct Simulation {
     auto measurement = boost::make_shared<sensor::data::LidarMeasurement>();
     measurement->timestamp = time;
     measurement->points = lidar.scan(loc::toMatrix(relativePose()));
+    // Report points on CARLA 0.9.9's LiDAR axes, so the client's conversion is run.
+    for (auto& point : *measurement->points) {
+      const float forward = point.x;
+      point.x = point.y;
+      point.y = -forward;
+      point.z = -point.z;
+    }
     listener(measurement);
   }
   static loc::Cloud::ConstPtr loadWorld() {

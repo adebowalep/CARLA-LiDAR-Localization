@@ -11,7 +11,9 @@ struct AppConfig {
   LocalizerConfig localizer;
   int scan_min_points = 5000;  // raw points accumulated per scan
   std::string map_path = "maps/map.pcd";
-  SensorFrame sensor;
+  // CARLA 0.9.9 reports LiDAR points a quarter turn from the vehicle axes with z
+  // pointing down.
+  SensorFrame sensor{90.0, false, true};
 };
 
 // Applies one setting. Throws std::invalid_argument for unknown keys or bad values.
