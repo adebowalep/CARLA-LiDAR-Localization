@@ -19,7 +19,7 @@ stated. Each row of a `log.csv` is one processed scan.
 | [demo-run](demo-run) | 20261209-013820 | `05f15a1` | The [recorded drive](https://github.com/adebowalep/CARLA-LiDAR-Localization/releases/tag/demo-2026-12-09). Camera recentred by hand; screen encoder running on the same machine |
 | [partial-throttle](partial-throttle) | 20261209-004824 | `d09d0a3` | Abandoned: throttle taps did not register, the car moved 5 m |
 | [icp-course-build.csv](icp-course-build.csv) | later | before `a6f0516` | ICP (the built-in default at that time), `cmake . && make`, `./cloud_loc --exit-on-result` ([terminal](icp-course-build-terminal.jpg)) |
-| [post-hardening-terminal.jpg](post-hardening-terminal.jpg) | later | `05f15a1` | Verification drive after the input-validation and cleanup changes. Screen image only; its CSV was not retrieved |
+| [post-hardening](post-hardening) | 20261209-010901 | `05f15a1` | Verification drive after the input-validation and cleanup changes ([terminal](post-hardening/terminal.jpg)) |
 | [diagnostics](diagnostics) | earlier | various | Before the LiDAR axis fix, the 16-orientation test, a start before the simulator was ready |
 
 ## Recompute the numbers
@@ -37,6 +37,7 @@ python3 scripts/plot_results.py summary results/carla/*/log.csv results/carla/be
 | beyond-170m/default | 2017 | 1961 | 0.266 / 5.479 | 185.9 m | 56.9 / 61.4 | 324 |
 | beyond-170m/inlier-ratio-0.4 | 6255 | 6255 | 0.225 / 0.505 | 190.7 m (end) | 32.2 / 55.8 | 25 |
 | beyond-170m/voxel-1.0 | 2520 | 2301 | 0.625 / 5.910 | 185.6 m | 35.2 / 186.8 | 557 |
+| post-hardening | 1940 | 1940 | 0.127 / 0.486 | 170.1 m (end) | 48.5 / 60.0 | 20 |
 | demo-run | 1479 | 1479 | 0.151 / 0.590 | 170.2 m (end) | 51.9 / 65.7 | 8 |
 | partial-throttle | 3052 | 3052 | 0.072 / 0.112 | 5.2 m (end) | 44.6 / 49.2 | 5 |
 | icp-course-build | 1279 | 1279 | 0.078 / 0.423 | 170.1 m (end) | 76.7 / 219.5 | 614 |

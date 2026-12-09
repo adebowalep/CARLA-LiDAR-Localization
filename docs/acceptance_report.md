@@ -75,7 +75,8 @@ Conditions and full tables: [evaluation.md](evaluation.md).
 * After the input-validation and cleanup changes (`05f15a1`) the client was
   rebuilt on the lab VM and driven again: 170.099 m, maximum error 0.486 m, mean
   0.127 m, 1940 scans, 20 dropped
-  ([terminal](../results/carla/post-hardening-terminal.jpg)). Interrupting the
+  ([log](../results/carla/post-hardening/log.csv),
+  [terminal](../results/carla/post-hardening/terminal.jpg)). Interrupting the
   client with `SIGINT` then printed its summary and a restart spawned normally.
 
 ## F. Remaining limitations
